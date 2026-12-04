@@ -2,7 +2,7 @@
 
 ## Introduction
 
-* [Low-Code Microservices & AI Agent Platform](README.md "Rierino Overview")
+* [The Agentic Backbone for Enterprise Operations](README.md "Rierino Overview")
 * [Rierino Use Cases](introduction/rierino-use-cases.md)
 * [Platform Architecture](introduction/platform-architecture.md)
 * [Built with ML & AI](introduction/built-with-ml-and-ai/README.md)
