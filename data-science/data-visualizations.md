@@ -15,3 +15,5 @@ It is possible to design full layout using visualization widgets, each with the 
 * **Component Props:** Component type specific properties (such as plotly config and contents).
 * **Source Query:** Alasql statement for populating widget data from source tables.
 * **Sample Data:** Temporary data to use for testing visualization before connecting with sources (optional).
+
+{% embed url="https://docs.rierino.com/sdk-dv-ui" %}
