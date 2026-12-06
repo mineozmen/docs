@@ -8,7 +8,7 @@ Runs a multi-step post-training pipeline on open models with Hugging Face TRL. E
 
 The tuner supports LoRA/PEFT, custom reward functions, acceptance thresholds, remote copies of step outputs, and Hugging Face Hub pushes. It merges LoRA weights before saving when configured. Its model definition follows Rierino's TensorFlow model-training shape.
 
-Training is long-running. Run the tuner as a Job. For the common `args` wrapper and `connections` format, see [..](../ "mention").
+Training is long-running. Run the tuner as a Job. For the common `args` wrapper and `connections` format, see [.](./ "mention").
 
 Each step:
 
@@ -85,7 +85,7 @@ Other `args` keys are `connections`, `modelFS`, `workPath`, and `logPath`. `mode
 The response contains `model`, the definition's name, and `steps[]`. Each step result contains `{step, accepted, output_dir, remote_path, hub_model_id, metrics}`.
 
 {% openapi-operation spec="py-llm" path="/api/request/rierino_llm.tuner/TuneProcess" method="post" %}
-[OpenAPI py-llm](https://4401d86825a13bf607936cc3a9f3897a.r2.cloudflarestorage.com/gitbook-x-prod-openapi/raw/16b0f0f003f22b39e67b87d92aee18a1a62ec2539e952316df22a5861e36e73c.json?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Content-Sha256=UNSIGNED-PAYLOAD&X-Amz-Credential=0cc7c3f440ca5fd44ab53362d4a69dfe%2F20261206%2Fauto%2Fs3%2Faws4_request&X-Amz-Date=20261206T170912Z&X-Amz-Expires=172800&X-Amz-Signature=28f9c3a17c72035c0a1b8fcaf65f5226d62653d45fc871cf12d445a1965ba3fd&X-Amz-SignedHeaders=host&x-amz-checksum-mode=ENABLED&x-id=GetObject)
+[OpenAPI py-llm](https://4401d86825a13bf607936cc3a9f3897a.r2.cloudflarestorage.com/gitbook-x-prod-openapi/raw/16b0f0f003f22b39e67b87d92aee18a1a62ec2539e952316df22a5861e36e73c.json?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Content-Sha256=UNSIGNED-PAYLOAD&X-Amz-Credential=0cc7c3f440ca5fd44ab53362d4a69dfe%2F20261206%2Fauto%2Fs3%2Faws4_request&X-Amz-Date=20261206T172359Z&X-Amz-Expires=172800&X-Amz-Signature=84e154c512214b4d6fa731e88118652f8385b0a9278b35e0b5049f1efbe61828&X-Amz-SignedHeaders=host&x-amz-checksum-mode=ENABLED&x-id=GetObject)
 {% endopenapi-operation %}
 
 #### Examples

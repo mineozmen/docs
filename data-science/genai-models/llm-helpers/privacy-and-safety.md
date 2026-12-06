@@ -92,7 +92,7 @@ When fuzzy candidates overlap, the longest match wins. For example, `Abbott Labo
 | `mapping` | `{placeholder: {text, label?, id?}}`. `text` is the original span; custom-list records provide `label` and `id`. |
 
 {% openapi-operation spec="py-llm" path="/api/request/rierino_llm.anonymizer/AnonymizerProcess" method="post" %}
-[OpenAPI py-llm](https://4401d86825a13bf607936cc3a9f3897a.r2.cloudflarestorage.com/gitbook-x-prod-openapi/raw/16b0f0f003f22b39e67b87d92aee18a1a62ec2539e952316df22a5861e36e73c.json?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Content-Sha256=UNSIGNED-PAYLOAD&X-Amz-Credential=0cc7c3f440ca5fd44ab53362d4a69dfe%2F20261206%2Fauto%2Fs3%2Faws4_request&X-Amz-Date=20261206T170911Z&X-Amz-Expires=172800&X-Amz-Signature=5b0f71d3489185ee934739aa00e091dc29c19ec03fde2742d4a9ddd8553a59e9&X-Amz-SignedHeaders=host&x-amz-checksum-mode=ENABLED&x-id=GetObject)
+[OpenAPI py-llm](https://4401d86825a13bf607936cc3a9f3897a.r2.cloudflarestorage.com/gitbook-x-prod-openapi/raw/16b0f0f003f22b39e67b87d92aee18a1a62ec2539e952316df22a5861e36e73c.json?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Content-Sha256=UNSIGNED-PAYLOAD&X-Amz-Credential=0cc7c3f440ca5fd44ab53362d4a69dfe%2F20261206%2Fauto%2Fs3%2Faws4_request&X-Amz-Date=20261206T172359Z&X-Amz-Expires=172800&X-Amz-Signature=84e154c512214b4d6fa731e88118652f8385b0a9278b35e0b5049f1efbe61828&X-Amz-SignedHeaders=host&x-amz-checksum-mode=ENABLED&x-id=GetObject)
 {% endopenapi-operation %}
 
 #### DeanonymizerProcess
@@ -111,7 +111,7 @@ When fuzzy candidates overlap, the longest match wins. For example, `Abbott Labo
 `result` contains the restored string or JSON. In body mode, `records` contains `{field.path: {text, label, id?}}` for custom-list placeholders. Nested fields use dot notation, such as `company.seller`.
 
 {% openapi-operation spec="py-llm" path="/api/request/rierino_llm.anonymizer/DeanonymizerProcess" method="post" %}
-[OpenAPI py-llm](https://4401d86825a13bf607936cc3a9f3897a.r2.cloudflarestorage.com/gitbook-x-prod-openapi/raw/16b0f0f003f22b39e67b87d92aee18a1a62ec2539e952316df22a5861e36e73c.json?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Content-Sha256=UNSIGNED-PAYLOAD&X-Amz-Credential=0cc7c3f440ca5fd44ab53362d4a69dfe%2F20261206%2Fauto%2Fs3%2Faws4_request&X-Amz-Date=20261206T170911Z&X-Amz-Expires=172800&X-Amz-Signature=5b0f71d3489185ee934739aa00e091dc29c19ec03fde2742d4a9ddd8553a59e9&X-Amz-SignedHeaders=host&x-amz-checksum-mode=ENABLED&x-id=GetObject)
+[OpenAPI py-llm](https://4401d86825a13bf607936cc3a9f3897a.r2.cloudflarestorage.com/gitbook-x-prod-openapi/raw/16b0f0f003f22b39e67b87d92aee18a1a62ec2539e952316df22a5861e36e73c.json?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Content-Sha256=UNSIGNED-PAYLOAD&X-Amz-Credential=0cc7c3f440ca5fd44ab53362d4a69dfe%2F20261206%2Fauto%2Fs3%2Faws4_request&X-Amz-Date=20261206T172359Z&X-Amz-Expires=172800&X-Amz-Signature=84e154c512214b4d6fa731e88118652f8385b0a9278b35e0b5049f1efbe61828&X-Amz-SignedHeaders=host&x-amz-checksum-mode=ENABLED&x-id=GetObject)
 {% endopenapi-operation %}
 
 #### Examples
@@ -146,7 +146,7 @@ Operator mode masks phone numbers and hashes email addresses:
 { "args": { "parameters": { "text": "Call 212-555-0100 or email john@example.com", "uuid": false, "anonymizer": { "operators": { "PHONE_NUMBER": { "type": "mask", "masking_char": "*", "chars_to_mask": 7, "from_end": false }, "EMAIL_ADDRESS": { "type": "hash", "hash_type": "sha256" } } } }, "lists": [] } }
 ```
 
-To remove personal data from PDFs and images, use [Document Masking](./#document-masking). It uses the same detection and the same `args.lists`.
+To remove personal data from PDFs and images, use [Document Masking](privacy-and-safety.md#document-masking). It uses the same detection and the same `args.lists`.
 
 ### Document Masking
 
@@ -172,7 +172,7 @@ Supported files are `.pdf`, `.png`, `.jpg`, `.jpeg`, `.tif`, `.tiff`, `.bmp`, an
 | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `source`     | Provide `path` and `connection`, or `base64Data`. The type is detected from content; `filename` and `format` are optional. Password-protected PDFs are not supported. |
 | `target`     | Provide `path` and `connection` for the masked file. It has the same type as the source. Omit it to receive `base64Data`.                                             |
-| `lists`      | Custom entity lists, as in [Custom lists](./#custom-lists). A list detects only when `pattern` or `fuzzy` is enabled.                                                 |
+| `lists`      | Custom entity lists, as in [Custom lists](privacy-and-safety.md#custom-lists). A list detects only when `pattern` or `fuzzy` is enabled.                              |
 | `parameters` | Masking options described below.                                                                                                                                      |
 
 #### Detection parameters
