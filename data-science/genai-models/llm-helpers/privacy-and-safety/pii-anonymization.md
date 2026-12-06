@@ -2,6 +2,7 @@
 description: >-
   Rierino detects and removes PII (Personally Identifiable Information) from
   text before it reaches an LLM, then restores it in the model's output
+hidden: true
 ---
 
 # PII Anonymization

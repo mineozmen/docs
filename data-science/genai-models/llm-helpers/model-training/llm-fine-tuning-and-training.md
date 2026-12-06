@@ -1,5 +1,6 @@
 ---
 description: Rierino's tuner runs LLM post-training as a configurable, multi-step pipeline
+hidden: true
 ---
 
 # LLM Fine-tuning & Training
