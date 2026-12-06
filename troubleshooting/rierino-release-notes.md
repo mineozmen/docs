@@ -5,6 +5,32 @@ icon: code-branch
 
 # Rierino Release Notes
 
+## 2.11.0 \[11/2026]
+
+### **Easy UI Recovery**
+
+Don't lose your work when the connection drops. If a save fails because of a network or server error, your changes are now kept on your device while you stay logged in. You can recover them once access comes back.
+
+### **Enriched AI UI**
+
+Get richer, more predictable responses from agents. One agent response can now combine different UI components, shown as cards. You can also pick a specific response UI for each prompt, so the response always comes back in the same format.
+
+### **Enriched Auth Providers**
+
+Connect identity providers and third-party systems more easily. Dedicated handlers make OIDC and SCIM integration simpler. You can also link OAuth2 accounts from the admin UI, which gives users easier personal access to third-party systems.
+
+### **Secure Links**
+
+Share endpoints and content safely. You can now generate secure links that expire after a set time, and share them with specific users or make them public.
+
+### **More LLM Helpers**
+
+Build AI pipelines with more flexibility. Updated helpers give you more control over OCR, crawling and chunking. New helpers let you render rich office documents.
+
+### **Refined Responsiveness**
+
+Manage your platform from any device. The admin UI is easier to use and now works well on mobile screens.
+
 ## 2.10.0 \[10/2026]
 
 ### Rich Workflow & Schedule Editors

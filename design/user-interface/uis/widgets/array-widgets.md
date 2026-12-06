@@ -1153,6 +1153,10 @@ ActionArrayEditor is a special component for editing action items for business r
 
 ArrayToObjectEditor allows editing of a key-value array using Object Widgets, which is useful for cases where the list of keys is predefined. This widget has the same special properties as [Contents Editor](object-widgets.md#contents-editor).
 
+### Filtered Array Editor
+
+FilteredArrayEditor allows wrapping any other array editor, adding filter components to list only filtered records inside. This widget combines the properties of Contents Editor and Filter widgets used in Listers.
+
 [^1]: Since v0.4.2
 
 [^2]: Typically wrapped in \{{#\*inline "\[ID]"\}}

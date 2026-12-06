@@ -1777,6 +1777,42 @@ Output:
 
 </details>
 
+#### JSON safe parse
+
+**Availability:** \[S]\
+**Signature:** `to_safe_json(value: string) -> any`\
+**Parameters:**
+
+* `value` (string, required): JSON text.
+
+Parses JSON text into an object/array fixing typical LLM errors in format.
+
+<details>
+
+<summary>Example</summary>
+
+Parse a JSON payload received as a string (e.g. a message body with missing } character).
+
+Input:
+
+```json
+{ "body": "{\"id\":\"p1\",\"qty\":2" }
+```
+
+Expression:
+
+```
+to_safe_json(body).qty
+```
+
+Output:
+
+```json
+2
+```
+
+</details>
+
 #### JSON stringify
 
 **Availability:** \[S, C]\

@@ -151,6 +151,87 @@ implementation (group:'com.rierino.custom', name: 'saml', version:"${rierinoVers
 
 Action details: [SAML Based](https://docs.rierino.com/devops/api-event-and-process-flows/configuring-saga-steps/event-step/gateway-actions/authenticate/saml-based)
 
+#### OIDC Based
+
+Class: `com.rierino.handler.auth.oidc.OIDCEventHandler`
+
+Acts as an OpenID Connect confidential client (backend for frontend) towards any OIDC provider such as Entra ID, Okta, Auth0, Keycloak or WSO2. The browser flow is Authorization Code with PKCE: the frontend only ever carries the authorization code and an opaque sealed state, while the client secret, PKCE verifier and IdP tokens stay on the server side. Password, client credentials and token exchange (RFC 8693) grants can also be enabled for back channel logins.
+
+Refresh is a server to server call, so the identity provider re-evaluates the user on every refresh and a disabled account loses access at its next refresh. Validate and Resolve verify tokens (signature through JWKS, or introspection) instead of only parsing them. Users are managed by the identity provider, so register, list, set and delete user actions are not supported; Get returns the token owner's own profile from the `userinfo` endpoint.
+
+In addition to the shared authentication actions, this handler adds `OidcRequest` (builds the `/authorize` redirect URL and sealed state) and `OidcLogoutRequest` (builds the RP-initiated logout URL). Logout revokes the supplied refresh and access tokens (RFC 7009).
+
+**Handler parameters**
+
+| Parameter         | Definition                                                                                                                                            | Example                                | Default                                                       |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- | ------------------------------------------------------------- |
+| `system`          | OIDC system name for provider and client details                                                                                                      | `corporate_oidc`                       | -                                                             |
+| `login.grants`    | Comma separated grants accepted by Login: `authorization_code`, `password`, `client_credentials`, `token_exchange`                                    | `authorization_code,token_exchange`    | `authorization_code`                                          |
+| `login.grant`     | Grant used when the Login request has no `grant_type`. Must be one of `login.grants`                                                                  | `password`                             | `authorization_code` if allowed, else first of `login.grants` |
+| `state.state`     | State manager used for storing request state server side (single use). Either this or `state.secret` is required when `authorization_code` is allowed | `oidc_state`                           | -                                                             |
+| `state.secret`    | Base64 encoded HMAC key used for signing request state returned to the frontend, when `state.state` is not used                                       | `c2VjcmV0LWtleS0zMi1ieXRlcy1sb25nIQ==` | -                                                             |
+| `state.ttl`       | Seconds an OIDC request state stays valid                                                                                                             | `600`                                  | `300`                                                         |
+| `user.idPrefix`   | Prefix added to the subject to produce the user id                                                                                                    | `oidc:`                                | -                                                             |
+| `login.pattern`   | JMESPath pattern applied on the validated identity to build Login / Refresh output                                                                    | `{"user": {"id": userId}}`             | See action details                                            |
+| `resolve.pattern` | JMESPath pattern applied on the validated identity to build Resolve output                                                                            | `{"user": {"id": userId}}`             | `{"user": {"id": userId, "roles": roles}}`                    |
+
+**System settings**
+
+Provider endpoints are resolved with OIDC discovery from the issuer's `.well-known/openid-configuration` document.
+
+| Setting               | Definition                                                                                                               | Example                                 | Default                |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------ | --------------------------------------- | ---------------------- |
+| `issuer`              | Issuer URL of the identity provider                                                                                      | `https://login.example.com/realms/corp` | -                      |
+| `clientId`            | Client id registered at the identity provider                                                                            | `rierino-gateway`                       | -                      |
+| `clientSecret`        | Client secret, sent with HTTP Basic client authentication                                                                | -                                       | -                      |
+| `redirectUri`         | Frontend callback route registered at the provider. Required when `authorization_code` is allowed                        | `https://app.example.com/auth/callback` | -                      |
+| `scope`               | Scopes requested in the browser flow and password grant                                                                  | `openid profile email offline_access`   | `openid profile email` |
+| `subjectClaim`        | Claim used as the subject (falls back to `sub`)                                                                          | `preferred_username`                    | `sub`                  |
+| `rolesClaim`          | JMESPath to roles, read from the access token first, then the id\_token. Arrays and space separated strings are accepted | `realm_access.roles`                    | -                      |
+| `roles`               | Comma separated roles given to every user                                                                                | `user`                                  | -                      |
+| `idTokenAlgorithm`    | Signing algorithm expected for id\_tokens and JWT access tokens                                                          | `RS256`                                 | `RS256`                |
+| `tokenValidation`     | How access tokens are validated: `jwks` (local, RFC 9068 JWT) or `introspection` (RFC 7662, also opaque tokens)          | `introspection`                         | `jwks`                 |
+| `accessTokenAudience` | Audience access tokens must carry. Without it, the client must be the audience, `azp` or `client_id` of the token        | `rierino-api`                           | -                      |
+| `userinfo`            | Whether the `userinfo` claims are added to the id\_token claims at login                                                 | `true`                                  | `false`                |
+| `forwardIp`           | Whether the end user's IP is sent to the token endpoint as `X-Forwarded-For`                                             | `true`                                  | `false`                |
+
+**Runtime dependency**
+
+```gradle
+implementation (group:'com.rierino.custom', name: 'oidc', version:"${rierinoVersion}")
+```
+
+Action details: [OIDC Based](https://docs.rierino.com/devops/api-event-and-process-flows/configuring-saga-steps/event-step/gateway-actions/authenticate/oidc-based)
+
+#### SCIM Based
+
+Class: `com.rierino.handler.auth.scim.SCIMEventHandler`
+
+Acts as a SCIM 2.0 client (RFC 7643, RFC 7644) for provisioning users, groups and any other resource type of a SCIM service provider such as Entra ID, Okta or Keycloak. The shared user management actions (register, list, get, set profile / credential / access, delete) are mapped to SCIM `Users` requests, and the handler adds its own actions for generic SCIM operations: `ScimGet`, `ScimList`, `ScimCreate`, `ScimReplace`, `ScimPatch`, `ScimDelete`, `ScimAddMembers`, `ScimRemoveMembers`, `ScimBulk` and `ScimDiscover` (`ServiceProviderConfig`, `ResourceTypes` or `Schemas`).
+
+SCIM does not sign users in or issue tokens, so login, refresh, validate and logout are not supported; it is used together with an authentication handler that does. Requests are sent through a rest system, which holds the provider URL and its authentication, so the handler must run on a runner that can call rest systems. Provider errors are returned with their status, `scimType` and `detail`, while the raw response is only logged.
+
+**Handler parameters**
+
+| Parameter              | Definition                                                                               | Example        | Default            |
+| ---------------------- | ---------------------------------------------------------------------------------------- | -------------- | ------------------ |
+| `system`               | Rest system name for the SCIM service provider's base URL and authentication             | `entra_scim`   | -                  |
+| `user.resource`        | Resource endpoint used for users                                                         | `Users`        | `Users`            |
+| `group.resource`       | Resource endpoint used for groups                                                        | `Groups`       | `Groups`           |
+| `user.pattern`         | JMESPath pattern applied on a SCIM user to build the user returned by UserGet / UserList | `{"id": id}`   | See action details |
+| `user.searchAttribute` | Attribute matched (`co`) by the `search` text of UserList when no `filter` is given      | `emails.value` | `userName`         |
+| `update.method`        | How user changes are sent: `patch` (single PatchOp) or `put` (read, merge and replace)   | `put`          | `patch`            |
+
+`initial.disabled` from the shared handler parameters decides whether registered users are created with `active` set to `false`.
+
+**Runtime dependency**
+
+```gradle
+implementation (group:'com.rierino.custom', name: 'scim', version:"${rierinoVersion}")
+```
+
+Action details: [SCIM Based](https://docs.rierino.com/devops/api-event-and-process-flows/configuring-saga-steps/event-step/gateway-actions/authenticate/scim-based)
+
 ### Sessionize
 
 Class: `com.rierino.handler.SessionEventHandler`

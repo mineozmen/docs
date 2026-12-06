@@ -39,3 +39,7 @@ Sources have a "Validate Version" parameter, which allows handling conflicts in 
 * Source in design application should have "Validate Version" set to true.
 
 In this scenario, the UI sends an incremented instanceVersion value to the backend for write operation, and if this incremented value is not a valid update version, it is rejected by the backend. The front-end displays an option to "Cancel", "Force Update" or "Merge" selected updates with the latest record in this case, allowing user to handle conflict in preferred manner.
+
+## Pending Actions
+
+When the PENDING\_ACTIONS environment variable is set for the admin UI, save actions that have failed due to a connectivity issue (e.g. network not accessible, server downtime) are recorded on the device temporarily. The user can resubmit these requests when the service is back online. These records are purged on user logout or user selected clean-up action.

@@ -53,8 +53,15 @@ Initial definition of a GenAI model includes 4 main tabs:
 * **Template Input Sagas:** If template requires backend logic beyond request event payload, allows using existing sagas for enriching the template input (saga output becomes the template input data)
 * **Template Schemas:** If template requires JSON schema of certain business domains, they can be easily added to instructions by selecting template schemas, each schema can be referenced as schema.\[id] from inside the templated instructions
 * **Structured Prompts:** List of structured prompts which translate structured inputs into AI chat messages with templates
+
+### Preprocessing
+
 * **Message Preprocessing Saga:** Saga to call before sending received messages to AI agent, typically used for preprocessing of file attachments
 * **Preprocessing Pattern:** Jmespath pattern for transforming request body before passing to preprocessing saga
+* **File System:** File system to store incoming files for preprocessing
+* **Files from Root:** Whether received file paths are stored per user id or from root
+* **File Upload All:** Whether all files should be uploaded (for preprocessing) instead of being sent directly to the LLM model
+* **File Upload Threshold / Kinds / Mime Types:** Filter on types of files which should be uploaded instead of sent directly to the LLM model
 
 ### Model
 
@@ -124,10 +131,13 @@ For RBAC to specific tools by different user roles, Tool Sagas provide the most 
 * **Name:** Descriptive name of the prompt
 * **Description:** Detailed description of the prompt and its use cases
 * **Template:** Handlebars template for producing prompt with given structured inputs
+* **Request:** Model request parameters specific to the prompt (e.g. responseFormat)
+* **Response UI:** Interface to use when returning responses for the prompt (added as an instruction to prompt)
 
 #### Interfaces
 
 * **Use Interfaces:** Whether agent is allowed to send responses as UI forms instead of plain messages
+* **Multi Interfaces:** Whether agent is allowed to combine multiple interfaces into a single response instead of picking a single UI
 * **Interfaces:** List of UIs the agent can use in communications
   * **ID:** Unique ID given to the UI
   * **Name:** Descriptive name of the UI
