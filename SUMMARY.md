@@ -103,8 +103,6 @@
           * [SAML Based](devops/api-event-and-process-flows/configuring-saga-steps/event-step/gateway-actions/authenticate/saml-based.md)
           * [OIDC Based](devops/api-event-and-process-flows/configuring-saga-steps/event-step/gateway-actions/authenticate/oidc-based.md)
           * [SCIM Based](devops/api-event-and-process-flows/configuring-saga-steps/event-step/gateway-actions/authenticate/scim-based.md)
-          * [Copy of SAML Based](devops/api-event-and-process-flows/configuring-saga-steps/event-step/gateway-actions/authenticate/copy-of-saml-based.md)
-          * [Copy of SAML Based](devops/api-event-and-process-flows/configuring-saga-steps/event-step/gateway-actions/authenticate/copy-of-saml-based-1.md)
         * [Sessionize](devops/api-event-and-process-flows/configuring-saga-steps/event-step/gateway-actions/sessionize.md)
     * [Transform Step](devops/api-event-and-process-flows/configuring-saga-steps/transform-step/README.md)
       * [Transform Classes](devops/api-event-and-process-flows/configuring-saga-steps/transform-step/transform-classes.md)
