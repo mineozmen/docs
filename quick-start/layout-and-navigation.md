@@ -109,6 +109,7 @@ At the bottom is the user menu. It shows the current user. It also provides quic
 * Changing the active branch (if enabled)
 * Listing and accessing recently visited screens
 * Accessing help center
+* OAuth2 accesss to other system accounts (if enabled)
 * Logging out of the admin UI
 
 <figure><img src="../.gitbook/assets/image (161).png" alt="" width="220"><figcaption><p>User Menu</p></figcaption></figure>
