@@ -6,30 +6,31 @@ description: >-
 
 # Document Parsing
 
-Three engines are available, each tuned for a different input:
+Rierino turns documents into clean content for RAG and agents. Pick the helper by input:
 
-| Engine        | Best for                                | Output                                                  |
-| ------------- | --------------------------------------- | ------------------------------------------------------- |
-| **XLSX**      | Excel spreadsheets                      | One Markdown table per sheet                            |
-| **PDF (OCR)** | PDFs — born-digital or scanned          | Markdown text, with table detection                     |
-| **Docling**   | PDFs, Office files, images, HTML, audio | Markdown / HTML / JSON / text, plus layout-aware chunks |
+| Helper                                                           | Best for                                                        | Output                                                                      |
+| ---------------------------------------------------------------- | --------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| [PDF (OCR)](document-parsing.md#pdf-ocr)                         | PDFs, digital or scanned                                        | Markdown with tables, headings, charts, diagrams, QR codes; optional chunks |
+| [Docling](document-parsing.md#docling)                           | Office files, images, HTML, text, e-mail, XML, audio (and PDFs) | Markdown / HTML / JSON / text; optional chunks                              |
+| [Excel to Markdown](document-parsing.md#excel-to-markdown)       | Plain data sheets                                               | One Markdown table per sheet                                                |
+| [Embedded Attachments](document-parsing.md#embedded-attachments) | Files inside a PDF (e-invoice XML)                              | Metadata, original bytes, or converted content                              |
+| [BPMN Process Models](document-parsing.md#bpmn-process-models)   | BPMN 2.0 models                                                 | Step-by-step Markdown; optional chunks                                      |
 
-{% hint style="info" %}
-All engines accept the same two source styles: **`base64Data`** (inline base64-encoded file) or a **`path` + `connection`** pair (a remote file downloaded through a named connection). Every engine returns `null` content when no source is supplied.
-{% endhint %}
+All helpers take `base64Data`, or `path` + `connection`, as their source, and return `null` content when no source is given.
 
 ***
 
 ### Shared source
 
-Common to all three engines. Passed under `source` in the process config.
+Common to all helpers on this page. Passed under `source` in the process config.
 
-| Field                 | Description                                                                  |
-| --------------------- | ---------------------------------------------------------------------------- |
-| `base64Data`          | Base64-encoded file content (with or without a `data:...;base64,` prefix)    |
-| `path`                | Remote file path, downloaded via the named `connection`                      |
-| `connection`          | Name of the connection to use when `path` is set                             |
-| `filename` / `format` | Docling only — optional file-type hint for `base64Data` (defaults to `.pdf`) |
+| Field                     | Description                                                                                                                                                                          |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `base64Data`              | Base64-encoded file content (with or without a `data:...;base64,` prefix)                                                                                                            |
+| `path`                    | Remote file path, downloaded via the named `connection`                                                                                                                              |
+| `connection`              | Name of the connection to use when `path` is set                                                                                                                                     |
+| `filename` / `format`     | Optional file-type hint for `base64Data`. Docling uses it to pick the reader (default `.pdf`; must be a bare extension such as `docx`). Other helpers detect the type from the file. |
+| `documentId` / `fileName` | Optional document id and file name for the output and chunk metadata. Default id: `sha256-` + the first 16 hex digits of the file hash.                                              |
 
 ***
 
@@ -174,64 +175,104 @@ OCR parameters can read PDF text and its XML in one call:
 
 ### PDF (OCR)
 
-Extracts text from PDFs. It always tries **pdfplumber** first (fast, no model required); if the PDF is scanned, rotated, or yields too little text, it falls back to an OCR engine. Tables are detected and rendered as Markdown.
+`POST /api/request/rierino_llm.ocr/OCRProcess`
 
-```
-PDF input
-   │
-   ▼
-pdfplumber ──── enough good text? ──► return markdown
-   │
-   │ no (scanned / rotated / low yield)
-   ▼
-OCR engine (tesseract | paddle | docling | auto | chain)
-   │
-   ▼
-return text
-```
+Extracts text from PDFs as structured Markdown. It reads the PDF's text layer first (fast, no model) and sends to OCR **only the pages that need it**: scanned pages, sideways or garbled pages, and pages with too little text. Digital pages come out with Markdown tables, section headings, footnotes and links, without running headers and footers. The result can be chunked in the same call.
+
+* A page goes to OCR when its text is garbled (20+ words with a very short average word length, typical of rotated text), or when it has fewer than `page_min_chars` letters/digits **and** contains images.
+* Blank pages and short divider pages without images keep their text layer.
+* A failure on one page affects only that page.
+* With `per_page_fallback: false`, one decision is made for the whole document.
 
 #### Top-level parameters
 
 Passed under `parameters`.
 
-| Parameter            | Type   | Default       | Description                                                                               |
-| -------------------- | ------ | ------------- | ----------------------------------------------------------------------------------------- |
-| `ocr_engine`         | string | `"tesseract"` | OCR backend: `tesseract`, `paddle`, `docling`, `auto`, or a comma-separated engine chain. |
-| `min_chars`          | int    | `100`         | Minimum characters pdfplumber must return before its output is accepted                   |
-| `min_avg_word_len`   | float  | `3.0`         | Minimum average word length of pdfplumber output — catches rotated/garbled PDFs           |
-| `ocr_page_min_chars` | int    | `50`          | Per-page threshold for engine chains and `auto`. Below it, the next engine is tried.      |
-| `dpi_retry`          | int    | `300`         | High-resolution retry DPI for engine chains and `auto` (`0` disables it).                 |
-| `extract`            | dict   | `{}`          | pdfplumber open options (e.g. `{"password": "secret"}`)                                   |
-| `page`               | dict   | `{}`          | Page range and rendering options (see below)                                              |
-| `ocr`                | dict   | `{}`          | Shared OCR options (see below)                                                            |
-| `ocr_tesseract`      | dict   | `{}`          | Tesseract-specific overrides, merged on top of `ocr`                                      |
-| `ocr_paddle`         | dict   | `{}`          | Paddle-specific overrides, merged on top of `ocr`                                         |
-| `chunk`              | dict   | `{}`          | Optional post-extraction [#chunking](text-processing.md#chunking "mention")               |
+| Parameter              | Type          | Default       | Description                                                                                                                                                                                                             |
+| ---------------------- | ------------- | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ocr_engine`           | string        | `"tesseract"` | OCR backend: `tesseract`, `paddle`, `docling`, `auto`, or a comma-separated engine chain.                                                                                                                               |
+| `min_chars`            | int           | `100`         | Whole-document mode (`per_page_fallback: false`) only: letters/digits the text layer must give in total.                                                                                                                |
+| `min_avg_word_len`     | float         | `3.0`         | Text with a shorter average word length is treated as garbled (rotated text).                                                                                                                                           |
+| `ocr_page_min_chars`   | int           | `50`          | Per-page threshold for engine chains and `auto`. Below it, the next engine is tried.                                                                                                                                    |
+| `dpi_retry`            | int           | `300`         | High-resolution retry DPI for engine chains and `auto` (`0` disables it).                                                                                                                                               |
+| `per_page_fallback`    | bool          | `true`        | Decide text layer vs OCR per page. `false`: one decision for the whole document.                                                                                                                                        |
+| `page_min_chars`       | int           | `50`          | Letters/digits a page's text layer needs to be kept (pages below it are OCR'd only if they contain images).                                                                                                             |
+| `text_layer_min_words` | int           | `8`           | A page with at least this many text-layer words is never OCR'd as a whole; its pictures are read by figure OCR.                                                                                                         |
+| `ocr_images`           | bool          | `true`        | OCR pictures inside text pages (charts, diagrams, images of text) and insert their text as a `[Figure]` block.                                                                                                          |
+| `ocr_image_regions`    | bool          | `true`        | On a scanned page with a short digital header/footer, keep the text layer and OCR only the images.                                                                                                                      |
+| `ocr_min_words`        | int           | `8`           | An image-only page in a digital document that reads fewer words (a cover logo) is left out.                                                                                                                             |
+| `vision`               | dict          | —             | Vision model for charts and pictured process diagrams over an OpenAI-compatible `/chat/completions` endpoint: `url`, `model`, `api_key`, `headers`, `timeout` (120), `prompt`, `params`. Without it, Tesseract is used. |
+| `qr`                   | bool / dict   | on            | Read QR codes into `document.qr`. `false` turns it off.                                                                                                                                                                 |
+| `attachments`          | string / dict | `"skip"`      | Files embedded in the PDF: `skip`, `list`, `separate`. See [Embedded Attachments](document-parsing.md#embedded-attachments).                                                                                            |
+| `ocr_docling`          | dict          | `{}`          | docling-engine overrides: `engine` (`tesseract` default, `easyocr`, `rapidocr`, `auto`), `psm`, `pipeline`, `layout_model`.                                                                                             |
+| `figure_min_conf`      | int           | `60`          | Figure words read with lower Tesseract confidence are dropped (other `figure_*` keys fine-tune figure OCR).                                                                                                             |
+| `extract`              | dict          | `{}`          | pdfplumber open options (e.g. `{"password": "secret"}`)                                                                                                                                                                 |
+| `page`                 | dict          | `{}`          | Page range and rendering options (see below)                                                                                                                                                                            |
+| `ocr`                  | dict          | `{}`          | Shared OCR options (see below)                                                                                                                                                                                          |
+| `ocr_tesseract`        | dict          | `{}`          | Tesseract-specific overrides, merged on top of `ocr`                                                                                                                                                                    |
+| `ocr_paddle`           | dict          | `{}`          | Paddle-specific overrides, merged on top of `ocr`                                                                                                                                                                       |
+| `chunk`                | dict          | `{}`          | Optional post-extraction [#chunking](text-processing.md#chunking "mention")                                                                                                                                             |
 
 **Engine choice**
 
-| Value       | Description                                                                                              |
-| ----------- | -------------------------------------------------------------------------------------------------------- |
-| `tesseract` | CPU-only, fast, good for clean single-column text. Does not handle rotated pages                         |
-| `paddle`    | Better for complex layouts, tables, and non-Latin scripts. Handles rotation. CPU (CNN) or GPU (VL model) |
-| `docling`   | Preserves document structure and tables. Best for complex forms and layouts.                             |
-| `auto`      | Per-page: Tesseract → Paddle → Paddle @ high DPI. Best quality, highest cost                             |
-| chain       | Comma-separated engines, such as `tesseract,paddle,docling`, tried in order.                             |
+| Value         | Description                                                                                                                                                                                                                                           |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tesseract`   | CPU, fast (\~0.5 s/page). Sideways pages are turned upright when they read poorly                                                                                                                                                                     |
+| `paddle`      | Better on complex layouts and non-Latin scripts. CPU (standard model) or GPU (vision-language model)                                                                                                                                                  |
+| `docling`     | docling's layout model and table recognition over Tesseract: best structure on CPU, several times slower                                                                                                                                              |
+| `"a,b"` chain | Per page: the first engine reads it; later engines re-read it when its text is shorter than `ocr_page_min_chars`. `docling` also re-reads pages Tesseract found laid out as a table or form. Engines that aren't installed are skipped with a warning |
+| `auto`        | The chain of installed engines `tesseract,paddle,docling`, with a `dpi_retry` re-read for pages still too short                                                                                                                                       |
 
 **Page options (`parameters.page`)**
 
-| Parameter           | Type | Default      | Description                                                          |
-| ------------------- | ---- | ------------ | -------------------------------------------------------------------- |
-| `first_page`        | int  | `null` (all) | First page to process, 1-indexed                                     |
-| `last_page`         | int  | `null` (all) | Last page to process, inclusive                                      |
-| `concatenate_pages` | bool | `true`       | Join all page outputs. When false, only the first page is returned   |
-| `dpi`               | int  | `200`        | Render resolution for OCR. Higher = better quality, slower           |
-| `extract_tables`    | bool | `true`       | pdfplumber only — detect and render tables as Markdown               |
-| `char_threshold`    | int  | `10`         | pdfplumber only — minimum characters a page must have to be included |
+| Parameter           | Type | Default      | Description                                                                           |
+| ------------------- | ---- | ------------ | ------------------------------------------------------------------------------------- |
+| `first_page`        | int  | `null` (all) | First page to process, 1-indexed                                                      |
+| `last_page`         | int  | `null` (all) | Last page to process, inclusive                                                       |
+| `concatenate_pages` | bool | `true`       | Join all page outputs. When false, only the first page is returned                    |
+| `dpi`               | int  | `200`        | Render resolution for OCR. Higher = better quality, slower                            |
+| `extract_tables`    | bool | `true`       | Detect tables on text-layer pages and write them as Markdown tables in reading order. |
+| `char_threshold`    | int  | `10`         | Smaller text outside tables is treated as a stray mark.                               |
+| `text_params`       | dict | `{}`         | pdfplumber text settings, e.g. `{"x_tolerance": 1.5}` when words come out joined.     |
+
+**Structure features (all on by default; `false` turns one off)**
+
+| Parameter                                         | What it does                                                                                                        |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `detect_headings`                                 | Marks section headings as `#`/`##`/`###` and removes running headers/footers                                        |
+| `max_heading_levels`                              | Heading levels from font sizes (default `3`)                                                                        |
+| `detect_cover`                                    | A sparse first page is a cover: its largest text is the document title, kept in its own chunk                       |
+| `drop_toc`                                        | Drops table-of-contents pages                                                                                       |
+| `detect_columns`                                  | Reads multi-column pages column by column                                                                           |
+| `continue_tables`                                 | A table continued on the next page gets the previous header repeated                                                |
+| `footnotes`                                       | Footnotes become `[^1]` Markdown footnotes                                                                          |
+| `hyperlinks`                                      | Web links become Markdown links                                                                                     |
+| `form_fields`                                     | PDF form values written next to their labels; checkboxes as `[x]` / `[ ]`                                           |
+| `infographics`                                    | Vector bar/column charts become tables; KPI cards keep their labels                                                 |
+| `flowcharts`                                      | Vector process diagrams are written as step-by-step processes, like [BPMN](document-parsing.md#bpmn-process-models) |
+| `split_spreads`                                   | Two printed pages on one PDF page are read as two pages; printed page numbers recorded                              |
+| `watermark`                                       | Watermark text is reported in `document.watermark`, never in the text                                               |
+| `fix_rotation`                                    | Sideways digital pages are turned upright before reading                                                            |
+| `fix_rtl`                                         | Arabic/Hebrew text put in reading order; presentation forms become standard letters                                 |
+| `normalize_digits`                                | Arabic-Indic digits and `٪ ٫ ٬` become ASCII                                                                        |
+| `glyph_ocr`                                       | Glyphs the font gives no character for (`(cid:N)`) are read from the page image                                     |
+| `ocr_tables` / `ocr_headings` / `ocr_orientation` | On OCR'd pages: ruled tables as Markdown, headings from size/colour, sideways scans turned upright                  |
 
 **OCR options (`parameters.ocr`)**
 
 The shared `lang` sets the document language and accepts either code style (`"eng"` or `"en"`); each engine normalises automatically. Supported languages include English, French, German, Spanish, Italian, Portuguese, Dutch, Russian, Turkish, Arabic, Chinese (Simplified/Traditional), Japanese, Korean, and Hindi.
+
+`device` accepts `cpu` or `gpu` for Paddle.
+
+**Tesseract options (`parameters.ocr_tesseract`)**
+
+| Parameter            | Type   | Default | Description                                            |
+| -------------------- | ------ | ------- | ------------------------------------------------------ |
+| `min_conf`           | int    | `50`    | Drops words below this confidence.                     |
+| `rebuild_paragraphs` | bool   | `true`  | Rebuilds paragraphs from OCR lines.                    |
+| `script_reread`      | bool   | `true`  | Re-reads Arabic words misread as Latin with `eng+ara`. |
+| `config`             | string | —       | Raw Tesseract config, e.g. `"--psm 6"`.                |
+| `timeout`            | int    | `0`     | OCR timeout in seconds. `0` disables it.               |
 
 Paddle's most useful overrides (`parameters.ocr_paddle`):
 
@@ -239,7 +280,7 @@ Paddle's most useful overrides (`parameters.ocr_paddle`):
 | ------------------------------ | ------ | ----------------------------- | --------------------------------------------------------------------------- |
 | `device`                       | string | `"cpu"`                       | `cpu` or `gpu`. Determines the default backend                              |
 | `use_vl_model`                 | bool   | `false` on CPU, `true` on GPU | `false` = standard PP-OCRv5 (CNN, fast on CPU); `true` = PaddleOCR-VL (GPU) |
-| `use_doc_orientation_classify` | bool   | —                             | VL only — detect and correct page rotation                                  |
+| `use_doc_orientation_classify` | bool   | —                             | Detect and correct page rotation                                            |
 | `vl_rec_backend`               | string | `"local"`                     | `local` or `openai` — offload VLM inference to a remote server              |
 | `vl_rec_server_url`            | string | —                             | OpenAI-compatible base URL for remote VL inference                          |
 
@@ -261,10 +302,43 @@ With `ocr_engine: "auto"`, each page uses the first engine that reads it well. E
 
 #### Output
 
-| Field    | Type          | Description                                                                                  |
-| -------- | ------------- | -------------------------------------------------------------------------------------------- |
-| `md`     | string / null | Extracted text. `null` if no source was provided; empty string if extraction yielded nothing |
-| `chunks` | list          | Only when `chunk.enabled` is true (see Chunking)                                             |
+| Field             | Type          | Description                                                                                                                                                                        |
+| ----------------- | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `md`              | string / null | Extracted text. `null` if no source was provided; empty string if extraction yielded nothing.                                                                                      |
+| `chunks`          | list          | Only when `chunk.enabled` is true (see Chunking).                                                                                                                                  |
+| `document`        | object        | `file_name`, `doc_id`, `file_hash`, `title`; when found: `subtitle`, `cover_page`, `edition`, `running_header`, `watermark`, `qr`, `documents`, `glyph_repairs`, `ocr_corrections` |
+| `attachments`     | list          | With `attachments` set to `list` or `separate`.                                                                                                                                    |
+| `empty_pages`     | list          | Pages sent to OCR that gave no text (blank scans).                                                                                                                                 |
+| `failed_pages`    | list          | Pages whose OCR failed with an engine error (not read, as opposed to blank).                                                                                                       |
+| `unchunked_pages` | list          | Pages with text that ended up in no chunk (should be empty).                                                                                                                       |
+
+#### Features
+
+**Charts.** With `vision`, a chart picture becomes a `[Figure: chart]` block with a title and a `Category | Value` table. Vector charts become tables without a model.
+
+**Process diagrams.** Vector or, with `vision`, pictured flowcharts become numbered steps with roles, decisions and branch conditions.
+
+**QR codes.** These are listed in `document.qr`, never in the text. ZATCA e-invoice QR codes decode into `seller`, `vat_number`, `timestamp`, `total`, and `vat_total`.
+
+**Printed page numbers.** Chunks keep real `pages` and printed `printed_pages`.
+
+#### Examples
+
+```json
+{ "args": { "source": { "connection": "s3", "path": "invoices/inv-001.pdf" },
+  "parameters": { "ocr_engine": "auto", "ocr": { "lang": "eng+ara" },
+                  "chunk": { "enabled": true, "size_unit": "tokens", "chunk_size": 512, "chunk_overlap": 64 } } } }
+```
+
+```json
+{ "args": { "source": { "base64Data": "<base64>" },
+  "parameters": { "vision": { "url": "http://vllm:8000/v1/chat/completions", "model": "Qwen/Qwen2.5-VL-7B-Instruct" } } } }
+```
+
+```json
+{ "args": { "source": { "base64Data": "<base64>" },
+  "parameters": { "extract": { "password": "secret" }, "page": { "first_page": 1, "last_page": 5 } } } }
+```
 
 ***
 
@@ -361,7 +435,7 @@ When present, docling converts pages with a **vision-language model** — runnin
 | `response_format` | string | `"markdown"`                     | Expected output: `markdown`, `doctags`, `html`, `otsl`, `plaintext` |
 | `timeout`         | float  | `60`                             | Per-request timeout (seconds)                                       |
 | `concurrency`     | int    | `1`                              | Concurrent page requests                                            |
-| `scale`           | float  | `1`                              | Image scale sent to the model.                                      |
+| `scale`           | float  | `2`                              | Image scale sent to the model.                                      |
 | `params`          | dict   | `{}`                             | Extra request parameters for the model endpoint.                    |
 
 {% hint style="warning" %}
@@ -590,47 +664,18 @@ Example `document`:
 
 ### Chunking
 
-Both the PDF (OCR) engine and Docling can split their output into retrieval-friendly **chunks** for RAG. The chunker is structure-aware: it keeps Markdown tables intact, breaks at headers (attaching a heading breadcrumb to each chunk), and preserves real page numbers.
-
-* For **PDF (OCR)**, chunking runs on the extracted Markdown — pass options under `parameters.chunk` with `enabled: true`.
-* For **Docling**, chunking uses docling's layout-aware chunker over the structured document — pass options under `parameters.chunk` (DoclingProcess), or use **ChunkerProcess** to convert and chunk in one call.
-
-#### Markdown chunk options (PDF/OCR)
-
-| Parameter         | Type   | Default       | Description                                        |
-| ----------------- | ------ | ------------- | -------------------------------------------------- |
-| `enabled`         | bool   | `false`       | Master toggle                                      |
-| `strategy`        | string | `"recursive"` | `recursive`, `markdown`, `fixed`, or `page`        |
-| `chunk_size`      | int    | `1000`        | Target maximum size per chunk, in `size_unit`      |
-| `size_unit`       | string | `"chars"`     | `chars`, `words`, or `tokens`                      |
-| `chunk_overlap`   | int    | `150`         | Overlap between consecutive chunks                 |
-| `respect_headers` | bool   | `true`        | Break at headers and attach the heading breadcrumb |
-| `respect_tables`  | bool   | `true`        | Never split inside a Markdown table                |
-| `respect_pages`   | bool   | `false`       | Never let a chunk span more than one page          |
-
-#### Docling chunk options
-
-| Parameter          | Type   | Default         | Description                                                                                        |
-| ------------------ | ------ | --------------- | -------------------------------------------------------------------------------------------------- |
-| `enabled`          | bool   | `false`         | DoclingProcess only — master toggle (ignored by ChunkerProcess)                                    |
-| `type`             | string | `"hybrid"`      | `hybrid` (token-budgeted, merges undersized peers) or `hierarchical` (one chunk per document leaf) |
-| `max_tokens`       | int    | chunker default | Hybrid only — target maximum tokens per chunk                                                      |
-| `merge_peers`      | bool   | `true`          | Hybrid only — merge adjacent undersized chunks sharing a heading path                              |
-| `contextualize`    | bool   | `true`          | Prefix each chunk with its heading breadcrumb                                                      |
-| `include_metadata` | bool   | `true`          | Emit `{text, metadata}` objects; when false, emit bare strings                                     |
-
-#### Chunk metadata
-
-When metadata is included, each chunk is `{ "text": …, "metadata": {…} }` with fields such as `index` (position), `headings` / `heading_path` (breadcrumb), `pages` / `page_start` / `page_end` (real source pages), `char_count`, `token_count`, and `is_table`.
+All helpers on this page chunk with `chunk: {"enabled": true, ...}`. Options, strategies and chunk metadata are documented in [Text Processing → Chunking](https://docs.rierino.com/data-science/genai-models/llm-helpers/text-processing#chunking). Docling can also use docling's own chunkers with `engine: "docling"` (see [Docling](document-parsing.md#docling)).
 
 ***
 
 ### Choosing an engine
 
-| Your input                                               | Use                                   |
-| -------------------------------------------------------- | ------------------------------------- |
-| Excel spreadsheet                                        | **XLSX**                              |
-| Born-digital or scanned PDF, need fast text/tables       | **PDF (OCR)**                         |
-| Office docs, images, HTML, or audio                      | **Docling**                           |
-| PDF where you want layout-aware, structure-native chunks | **Docling (ChunkerProcess)**          |
-| Any of the above, then split for RAG                     | Add **chunking** to the chosen engine |
+| Your input                                           | Use                                                           |
+| ---------------------------------------------------- | ------------------------------------------------------------- |
+| Plain Excel data sheet                               | **Excel to Markdown**                                         |
+| Report-style Excel workbook                          | **Docling**                                                   |
+| PDF, digital or scanned                              | **PDF (OCR)**                                                 |
+| Office files, images, HTML, text, e-mail, XML, audio | **Docling**                                                   |
+| E-invoice PDF with embedded XML                      | **PDF (OCR)** with `attachments`, or **Embedded Attachments** |
+| BPMN 2.0 model                                       | **BPMN Process Models**                                       |
+| Any of the above, split for RAG                      | Add `chunk` to the chosen helper                              |

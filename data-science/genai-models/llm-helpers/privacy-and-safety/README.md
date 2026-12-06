@@ -9,7 +9,7 @@ Detect personal data (PII) with Microsoft Presidio and spaCy before sending text
 Custom lists match company names, product codes, and internal IDs exactly or fuzzily. Every helper uses the [`args` request format](https://docs.rierino.com/data-science/genai-models/llm-helpers).
 
 * **UUID mode** (`uuid: true`) is recommended for LLM pipelines. Each value becomes a reversible `<ENTITY_TYPE_hex8>` placeholder. The same value receives the same placeholder within one call.
-* **Operator mode** (`uuid: false`) replaces, redacts, masks, hashes, or encrypts detected values. It is one-way. Use UUID mode for Deanonymizer round trips. `encrypt` requires separate key-based decryption.
+* **Operator mode** (`uuid: false`) replaces, redacts, masks, hashes, or encrypts detected values. Only UUID mode can be reversed by the Deanonymizer; `encrypt` values can be decrypted separately with the key.
 
 1. Anonymizer replaces sensitive values.
 2. The LLM sees placeholders only.
@@ -63,10 +63,6 @@ See [Presidio's supported entities](https://microsoft.github.io/presidio/support
 | `hash`    | `hash_type` (`sha256`, `sha512`, `md5`)     | Replaces the value with its hash.                       |
 | `encrypt` | `key`                                       | Encrypts the value with AES. Decrypt with the same key. |
 
-{% openapi-operation spec="py-llm" path="/api/request/rierino_llm.anonymizer/AnonymizerProcess" method="post" %}
-[OpenAPI py-llm](https://4401d86825a13bf607936cc3a9f3897a.r2.cloudflarestorage.com/gitbook-x-prod-openapi/raw/cefbec32fae2fdbd6bf6c4763d6914ffa9caa77719990714d7ac2d3e8a9ba764.yaml?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Content-Sha256=UNSIGNED-PAYLOAD&X-Amz-Credential=0cc7c3f440ca5fd44ab53362d4a69dfe%2F20261206%2Fauto%2Fs3%2Faws4_request&X-Amz-Date=20261206T164834Z&X-Amz-Expires=172800&X-Amz-Signature=38fc90bd1852fabaab6de9809bae14835aa1a450796b9e31042dad7529a6cff5&X-Amz-SignedHeaders=host&x-amz-checksum-mode=ENABLED&x-id=GetObject)
-{% endopenapi-operation %}
-
 ##### Custom lists
 
 Set `args.lists` next to `parameters`, not inside it.
@@ -95,6 +91,10 @@ When fuzzy candidates overlap, the longest match wins. For example, `Abbott Labo
 | `result`  | Anonymized text. It is `null` when no text is supplied.                                                          |
 | `mapping` | `{placeholder: {text, label?, id?}}`. `text` is the original span; custom-list records provide `label` and `id`. |
 
+{% openapi-operation spec="py-llm" path="/api/request/rierino_llm.anonymizer/AnonymizerProcess" method="post" %}
+[OpenAPI py-llm](https://4401d86825a13bf607936cc3a9f3897a.r2.cloudflarestorage.com/gitbook-x-prod-openapi/raw/16b0f0f003f22b39e67b87d92aee18a1a62ec2539e952316df22a5861e36e73c.json?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Content-Sha256=UNSIGNED-PAYLOAD&X-Amz-Credential=0cc7c3f440ca5fd44ab53362d4a69dfe%2F20261206%2Fauto%2Fs3%2Faws4_request&X-Amz-Date=20261206T170911Z&X-Amz-Expires=172800&X-Amz-Signature=5b0f71d3489185ee934739aa00e091dc29c19ec03fde2742d4a9ddd8553a59e9&X-Amz-SignedHeaders=host&x-amz-checksum-mode=ENABLED&x-id=GetObject)
+{% endopenapi-operation %}
+
 #### DeanonymizerProcess
 
 **Endpoint:** `POST /api/request/rierino_llm.anonymizer/DeanonymizerProcess`
@@ -106,13 +106,13 @@ When fuzzy candidates overlap, the longest match wins. For example, `Abbott Labo
 | `body`         | object / array | —       | JSON whose string values are all restored.                                                                                     |
 | `inject_label` | bool           | `false` | Restores a custom record's canonical `label` instead of its original text. Entities without a label always restore their text. |
 
-{% openapi-operation spec="py-llm" path="/api/request/rierino_llm.anonymizer/DeanonymizerProcess" method="post" %}
-[OpenAPI py-llm](https://4401d86825a13bf607936cc3a9f3897a.r2.cloudflarestorage.com/gitbook-x-prod-openapi/raw/cefbec32fae2fdbd6bf6c4763d6914ffa9caa77719990714d7ac2d3e8a9ba764.yaml?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Content-Sha256=UNSIGNED-PAYLOAD&X-Amz-Credential=0cc7c3f440ca5fd44ab53362d4a69dfe%2F20261206%2Fauto%2Fs3%2Faws4_request&X-Amz-Date=20261206T164834Z&X-Amz-Expires=172800&X-Amz-Signature=38fc90bd1852fabaab6de9809bae14835aa1a450796b9e31042dad7529a6cff5&X-Amz-SignedHeaders=host&x-amz-checksum-mode=ENABLED&x-id=GetObject)
-{% endopenapi-operation %}
-
 ##### Output
 
 `result` contains the restored string or JSON. In body mode, `records` contains `{field.path: {text, label, id?}}` for custom-list placeholders. Nested fields use dot notation, such as `company.seller`.
+
+{% openapi-operation spec="py-llm" path="/api/request/rierino_llm.anonymizer/DeanonymizerProcess" method="post" %}
+[OpenAPI py-llm](https://4401d86825a13bf607936cc3a9f3897a.r2.cloudflarestorage.com/gitbook-x-prod-openapi/raw/16b0f0f003f22b39e67b87d92aee18a1a62ec2539e952316df22a5861e36e73c.json?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Content-Sha256=UNSIGNED-PAYLOAD&X-Amz-Credential=0cc7c3f440ca5fd44ab53362d4a69dfe%2F20261206%2Fauto%2Fs3%2Faws4_request&X-Amz-Date=20261206T170911Z&X-Amz-Expires=172800&X-Amz-Signature=5b0f71d3489185ee934739aa00e091dc29c19ec03fde2742d4a9ddd8553a59e9&X-Amz-SignedHeaders=host&x-amz-checksum-mode=ENABLED&x-id=GetObject)
+{% endopenapi-operation %}
 
 #### Examples
 

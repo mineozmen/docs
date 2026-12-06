@@ -4,10 +4,6 @@ Use this helper to post-train language models.
 
 ### LLM Post-training (Tuner)
 
-{% openapi-operation spec="py-llm" path="/api/request/rierino_llm.tuner/TuneProcess" method="post" %}
-[OpenAPI py-llm](https://4401d86825a13bf607936cc3a9f3897a.r2.cloudflarestorage.com/gitbook-x-prod-openapi/raw/cefbec32fae2fdbd6bf6c4763d6914ffa9caa77719990714d7ac2d3e8a9ba764.yaml?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Content-Sha256=UNSIGNED-PAYLOAD&X-Amz-Credential=0cc7c3f440ca5fd44ab53362d4a69dfe%2F20261206%2Fauto%2Fs3%2Faws4_request&X-Amz-Date=20261206T164834Z&X-Amz-Expires=172800&X-Amz-Signature=38fc90bd1852fabaab6de9809bae14835aa1a450796b9e31042dad7529a6cff5&X-Amz-SignedHeaders=host&x-amz-checksum-mode=ENABLED&x-id=GetObject)
-{% endopenapi-operation %}
-
 Runs a multi-step post-training pipeline on open models with Hugging Face TRL. Each entry in `model.data.steps[]` runs one method. Each step starts from the previous step's output, so you can configure CPT → SFT → DPO as one pipeline.
 
 The tuner supports LoRA/PEFT, custom reward functions, acceptance thresholds, remote copies of step outputs, and Hugging Face Hub pushes. It merges LoRA weights before saving when configured. Its model definition follows Rierino's TensorFlow model-training shape.
@@ -87,6 +83,10 @@ Other `args` keys are `connections`, `modelFS`, `workPath`, and `logPath`. `mode
 #### Output
 
 The response contains `model`, the definition's name, and `steps[]`. Each step result contains `{step, accepted, output_dir, remote_path, hub_model_id, metrics}`.
+
+{% openapi-operation spec="py-llm" path="/api/request/rierino_llm.tuner/TuneProcess" method="post" %}
+[OpenAPI py-llm](https://4401d86825a13bf607936cc3a9f3897a.r2.cloudflarestorage.com/gitbook-x-prod-openapi/raw/16b0f0f003f22b39e67b87d92aee18a1a62ec2539e952316df22a5861e36e73c.json?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Content-Sha256=UNSIGNED-PAYLOAD&X-Amz-Credential=0cc7c3f440ca5fd44ab53362d4a69dfe%2F20261206%2Fauto%2Fs3%2Faws4_request&X-Amz-Date=20261206T170912Z&X-Amz-Expires=172800&X-Amz-Signature=28f9c3a17c72035c0a1b8fcaf65f5226d62653d45fc871cf12d445a1965ba3fd&X-Amz-SignedHeaders=host&x-amz-checksum-mode=ENABLED&x-id=GetObject)
+{% endopenapi-operation %}
 
 #### Examples
 
